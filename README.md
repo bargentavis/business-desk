@@ -71,3 +71,7 @@ npm run dev
 Set it up with `npm run claude:setup`, then quit and reopen Claude. If Business Desk is open, a to-do added by Claude shows up within a second, and the app's next save keeps it.
 
 Everything Claude reads is sent to Anthropic, like anything else in a chat. That includes customer names, emails and phone numbers.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
