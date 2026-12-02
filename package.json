@@ -3,6 +3,7 @@
   "productName": "Business Desk",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Private tracker for a one-person business",
   "main": "dist-electron/electron/main.js",
   "scripts": {
