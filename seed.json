@@ -1,0 +1,58 @@
+{
+"inbox":[
+ {"id":"upload-drafts","title":"Upload the four revised draft sites","urgency":"Soon","kind":"To do","about":"Elva Varme, Fjordmaskin, Badekar Vest, Lia Transport","due":"","notes":"Use the project names from the outreach notes so the links in the emails work.","done":false},
+ {"id":"send-four-mails","title":"Fill in surname and phone, then send the four outreach emails","urgency":"Soon","kind":"To do","about":"Outreach","due":"","notes":"One tailored email per company, to the general mailbox only.","done":false},
+ {"id":"fjellro-confirm","title":"Confirm the open facts with Fjellro Gard","urgency":"Soon","kind":"To do","about":"Fjellro Gard","due":"","notes":"Phone number, sleeping capacity, rowing boat and fishing, summer café, map pin.","done":false},
+ {"id":"fjellro-airbnb","title":"Get the Airbnb listing link","urgency":"Soon","kind":"To do","about":"Fjellro Gard","due":"","notes":"Needed for the booking button and for guest quotes the owners approve.","done":false},
+ {"id":"fjellro-price","title":"Tell the owners the price before travelling","urgency":"Soon","kind":"To do","about":"Fjellro Gard","due":"","notes":"Website, photo and drone day, optional film. Agree on reference permission.","done":false},
+ {"id":"drone-rules","title":"Check drone rules and insurance before selling drone footage","urgency":"Soon","kind":"Reminder","about":"Drone","due":"","notes":"Do this before the winter shoot.","done":false},
+ {"id":"tax-check","title":"Check how to report this income and whether to register a sole proprietorship","urgency":"Later","kind":"Reminder","about":"Tax","due":"","notes":"Do it before the first invoice goes out.","done":false},
+ {"id":"github-repo","title":"Create a private repo for the draft sites","urgency":"Later","kind":"To do","about":"Automation","due":"","notes":"Needed before drafts can publish themselves.","done":false},
+ {"id":"portfolio-fill","title":"Fill in contact details on the portfolio","urgency":"Later","kind":"To do","about":"Portfolio","due":"","notes":"","done":false},
+ {"id":"elektro-wait","title":"Waiting for a reply from Elektro Nord","urgency":"Info","kind":"Message","about":"Elektro Nord AS","due":"","notes":"Email sent with the draft link. No chasing.","done":false}
+],
+"customers":[
+ {"id":"fjellro","name":"Fjellro Gard","status":"Customer","contact":"Kari Nordmann","email":"kari@fjellro.example","phone":"900 00 000","orgnr":"999 999 999","source":"Referral","next":"Confirm facts and price, shoot photos in winter","notes":"Mountain farm with cabins for rent. First customer."},
+ {"id":"elektro-nord","name":"Elektro Nord AS","status":"Email sent","contact":"Per","email":"per@elektronord.example","phone":"","orgnr":"","source":"Domain not set up","next":"Wait for reply","notes":"Draft is live."},
+ {"id":"elva-varme","name":"Elva Varme AS","status":"Draft ready","contact":"","email":"post@elvavarme.example","phone":"","orgnr":"","source":"Company register","next":"Upload draft, send email","notes":""},
+ {"id":"fjordmaskin","name":"Fjordmaskin AS","status":"Draft ready","contact":"","email":"post@fjordmaskin.example","phone":"","orgnr":"","source":"Company register","next":"Upload draft, send email","notes":""},
+ {"id":"badekar-vest","name":"Badekar Vest AS","status":"Draft ready","contact":"","email":"post@badekarvest.example","phone":"","orgnr":"","source":"Company register","next":"Upload draft, send email","notes":""},
+ {"id":"lia-transport","name":"Lia Transport AS","status":"Draft ready","contact":"","email":"post@liatransport.example","phone":"","orgnr":"","source":"Company register","next":"Upload draft, send email","notes":""},
+ {"id":"gulvhuset","name":"Gulvhuset AS","status":"Draft ready","contact":"","email":"","phone":"900 00 001","orgnr":"","source":"Business directory","next":"No email address found","notes":"Only a phone number is known."},
+ {"id":"flis-og-fuge","name":"Flis og Fuge AS","status":"Draft ready","contact":"","email":"post@flisogfuge.example","phone":"","orgnr":"","source":"Company register","next":"Decide whether to send","notes":""},
+ {"id":"steinflis","name":"Steinflis AS","status":"Prospect","contact":"","email":"post@steinflis.example","phone":"","orgnr":"","source":"Company register","next":"Build draft","notes":""},
+ {"id":"fiksern","name":"Fiksern Service AS","status":"Prospect","contact":"","email":"post@fiksern.example","phone":"","orgnr":"","source":"Company register","next":"Build draft","notes":""},
+ {"id":"lynstrom","name":"Lynstrøm Elektro AS","status":"Prospect","contact":"","email":"post@lynstrom.example","phone":"","orgnr":"","source":"Company register","next":"Build draft","notes":""}
+],
+"orders":[
+ {"id":"fjellro-site","item":"Website, introductory price","customer":"Fjellro Gard","status":"Suggested","price":4900,"date":"2026-12-01","due":"","notes":"Draft built. Price not yet told to the owners."},
+ {"id":"fjellro-photo","item":"Photo and drone day, about 25 edited photos","customer":"Fjellro Gard","status":"Suggested","price":3000,"date":"2026-12-01","due":"","notes":"Planned for winter. Price not yet told to the owners."},
+ {"id":"fjellro-film","item":"Welcome film, 60 to 90 seconds (optional)","customer":"Fjellro Gard","status":"Suggested","price":2000,"date":"2026-12-01","due":"","notes":"Only if they want it."}
+],
+"equipment":[
+ {"id":"camera","name":"Mirrorless camera","category":"Camera","status":"In use","bought":"","price":"","business":"","serial":"","notes":"Add model, lenses, price and purchase date."},
+ {"id":"drone","name":"Camera drone","category":"Drone","status":"In use","bought":"","price":"","business":"","serial":"","notes":"Add price, purchase date and insurance details."},
+ {"id":"mics","name":"Clip-on microphones","category":"Audio","status":"In use","bought":"","price":"","business":"","serial":"","notes":"Add model, price and purchase date."}
+],
+"domains":[
+ {"id":"fjellro-domain","domain":"fjellro.example","owner":"Fjellro Gard","registrar":"Domeneshop","status":"Active","renews":"","cost":"","notes":"Customer's own domain. Check the renewal date."},
+ {"id":"elektro-domain","domain":"elektronord.example","owner":"Elektro Nord AS","registrar":"Domeneshop","status":"Not set up","renews":"","cost":"","notes":"Registered by the company, no website on it."},
+ {"id":"workers-dev","domain":"demo.workers.dev","owner":"Mine","registrar":"Cloudflare","status":"Active","renews":"","cost":0,"notes":"Free address for drafts. Do not change the subdomain, it would break links already sent."}
+],
+"sites":[
+ {"id":"site-fjellro","name":"Fjellro Gard","customer":"Fjellro Gard","url":"","status":"Not uploaded","host":"Domeneshop (planned)","project":"fjellro-gard","notes":"Publish only after the owners approve and the current site is backed up."},
+ {"id":"site-elektro","name":"Elektro Nord draft","customer":"Elektro Nord AS","url":"https://elektro-nord-draft.demo.workers.dev","status":"Draft sent","host":"Cloudflare","project":"elektro-nord-draft","notes":""},
+ {"id":"site-elva","name":"Elva Varme draft","customer":"Elva Varme AS","url":"https://elva-varme-draft.demo.workers.dev","status":"Not uploaded","host":"Cloudflare","project":"elva-varme-draft","notes":"Address works once the site is uploaded."},
+ {"id":"site-fjordmaskin","name":"Fjordmaskin draft","customer":"Fjordmaskin AS","url":"https://fjordmaskin-draft.demo.workers.dev","status":"Not uploaded","host":"Cloudflare","project":"fjordmaskin-draft","notes":"Address works once the site is uploaded."},
+ {"id":"site-badekar","name":"Badekar Vest draft","customer":"Badekar Vest AS","url":"https://badekar-vest-draft.demo.workers.dev","status":"Not uploaded","host":"Cloudflare","project":"badekar-vest-draft","notes":"Address works once the site is uploaded."},
+ {"id":"site-lia","name":"Lia Transport draft","customer":"Lia Transport AS","url":"https://lia-transport-draft.demo.workers.dev","status":"Not uploaded","host":"Cloudflare","project":"lia-transport-draft","notes":"Address works once the site is uploaded."},
+ {"id":"site-portfolio","name":"Portfolio","customer":"Mine","url":"","status":"Not uploaded","host":"","project":"","notes":"Contact details still missing."}
+],
+"mails":[
+ {"id":"mail-elektro","company":"Elektro Nord AS","to":"per@elektronord.example","subject":"Website draft and the 4 900 kr introductory offer","status":"Sent","sent":"","follow":"","notes":"Add the date it was sent."},
+ {"id":"mail-elva","company":"Elva Varme AS","to":"post@elvavarme.example","subject":"Website draft","status":"Draft","sent":"","follow":"","notes":""},
+ {"id":"mail-fjordmaskin","company":"Fjordmaskin AS","to":"post@fjordmaskin.example","subject":"Website draft","status":"Draft","sent":"","follow":"","notes":""},
+ {"id":"mail-badekar","company":"Badekar Vest AS","to":"post@badekarvest.example","subject":"Website draft","status":"Draft","sent":"","follow":"","notes":""},
+ {"id":"mail-lia","company":"Lia Transport AS","to":"post@liatransport.example","subject":"Website draft","status":"Draft","sent":"","follow":"","notes":""}
+]
+}

@@ -1,0 +1,65 @@
+{
+  "name": "business-desk",
+  "productName": "Business Desk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private tracker for a one-person business",
+  "main": "dist-electron/electron/main.js",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "compile": "tsc -p tsconfig.node.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "build:app": "npm run compile && vite build",
+    "build": "npm run build:app && electron-builder",
+    "test": "vitest run",
+    "e2e": "npm run build:app && vitest run --config vitest.e2e.config.mts",
+    "claude:setup": "npm run compile && node scripts/claude-setup.mjs"
+  },
+  "build": {
+    "appId": "no.businessdesk.app",
+    "productName": "Business Desk",
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "seed.json",
+      "package.json",
+      "!node_modules/@napi-rs/**",
+      "!node_modules/pdfjs-dist/{build,web,types,image_decoders,legacy/web,legacy/image_decoders}/**",
+      "!node_modules/pdfjs-dist/**/*.map"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "electron@45.6.0": true
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}
