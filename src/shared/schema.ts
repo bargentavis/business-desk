@@ -2,7 +2,7 @@
 
 export type FieldType = "text" | "select" | "textarea" | "date" | "number" | "email" | "tel" | "url" | "check";
 export interface Field { k: string; label: string; type?: FieldType; options?: string[]; req?: boolean }
-export type ColKind = "pill" | "kr" | "signed" | "date" | "due" | "stars";
+export type ColKind = "pill" | "kr" | "signed" | "date" | "due" | "stars" | "progress";
 export interface Col { k: string; label: string; kind?: ColKind }
 export interface Section {
   label: string; one: string; main: string; sub?: string[]; intro: string; empty: string;
@@ -55,7 +55,7 @@ export const S: Record<Coll, Section> = {
     intro: "Everyone from first prospect to paying customer, with the next step for each.",
     empty: "No customers yet. Add a company you want to contact or already work for.",
     order: ["Customer", "In talks", "Email sent", "Draft ready", "Prospect", "Declined"], orderBy: "status",
-    cols: [{ k: "status", label: "Status", kind: "pill" }, { k: "next", label: "Next step" }],
+    cols: [{ k: "status", label: "Status", kind: "pill" }, { k: "next", label: "Next step" }, { k: "progress", label: "Done", kind: "progress" }],
     fields: [
       { k: "name", label: "Company", req: true },
       { k: "status", label: "Status", type: "select", options: ["Prospect", "Draft ready", "Email sent", "In talks", "Customer", "Declined"] },
@@ -65,7 +65,9 @@ export const S: Record<Coll, Section> = {
       { k: "orgnr", label: "Org. number" },
       { k: "source", label: "Found through" },
       { k: "next", label: "Next step" },
-      { k: "notes", label: "Notes", type: "textarea" }
+      { k: "notes", label: "Notes", type: "textarea" },
+      { k: "folder", label: "Folder on this PC" },
+      { k: "log", label: "Log", type: "textarea" }
     ]
   },
   orders: {
@@ -184,7 +186,9 @@ export const S: Record<Coll, Section> = {
 };
 
 /** Fields that should be filled in; an empty one shows as "not set" (suggestion 4). */
+const working = (r: Row) => r.status === "Customer" || r.status === "In talks";
 export const IMPORTANT: Partial<Record<Coll, { k: string; say: string; when?: (r: Row) => boolean }[]>> = {
+  customers: [{ k: "email", say: "email", when: (r) => r.status !== "Declined" }, { k: "phone", say: "phone", when: working }, { k: "orgnr", say: "org. number", when: working }],
   equipment: [{ k: "price", say: "price" }, { k: "bought", say: "purchase date" }],
   domains: [{ k: "renews", say: "renewal date" }],
   mails: [{ k: "sent", say: "sent date", when: (r) => r.status !== "Draft" }]

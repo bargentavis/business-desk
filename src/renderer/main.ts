@@ -4,13 +4,13 @@ import type { Api } from "../shared/api";
 import type { InvoiceRead } from "../shared/invoice";
 import { COLLS, EXPENSE_CATS, IMPORTANT, INCOME_CATS, S, TONE, type Coll, type Field, type Row, type Settings, type Store } from "../shared/schema";
 import {
-  comingUp, daysUntil, fmtDate, ISO, isoToday, kr, linked, matches, missing, num, overdue, parseAmount,
+  addLogLine, clientFolder, clientProgress, comingUp, daysUntil, fmtDate, ISO, isoToday, kr, linked, matches, missing, num, overdue, parseAmount,
   sales12, searchAll, sortRows, totals, years, moneyCsv, type Totals
 } from "../shared/logic";
 
 declare global { interface Window { api?: Api } }
 
-type View = "overview" | Coll | "settings";
+type View = "overview" | Coll | "settings" | "client";
 type Kid = Node | string | null | undefined | false | Kid[];
 
 // ---------- DOM helper: text always goes in as text nodes, never as HTML ----------
@@ -36,7 +36,7 @@ const MAIN_LABEL: Record<Coll, string> = {
   inbox: "To-do", customers: "Company", orders: "Order", money: "Entry", equipment: "Item",
   domains: "Domain", sites: "Site", mails: "To", reviews: "Customer"
 };
-const label = (v: View) => (v === "overview" ? "Overview" : v === "settings" ? "Settings" : S[v].label);
+const label = (v: View) => (v === "overview" ? "Overview" : v === "settings" ? "Settings" : v === "client" ? "Customer" : S[v].label);
 const today = () => isoToday();
 const blank = (v: unknown) => v === "" || v == null;
 const isHttps = (v: unknown) => typeof v === "string" && /^https:\/\/[^\s]+$/.test(v);
@@ -46,6 +46,7 @@ const api = window.api;
 let store: Store;
 let dataDir = "";
 let view: View = "overview";
+let clientId = ""; // the customer shown when view is "client"
 let query = "";
 let year = today().slice(0, 4);
 let showDone = false;
@@ -145,11 +146,12 @@ function navCount(v: View): Kid {
     if (urgent) return h("span", { class: "count hot", text: `${urgent} urgent` });
     return open.length ? h("span", { class: "count", text: String(open.length) }) : null;
   }
-  if (v === "overview" || v === "settings") return null;
+  if (v === "overview" || v === "settings" || v === "client") return null;
   return h("span", { class: "count", text: String(store[v].length) });
 }
 function navItem(v: View) {
-  return h("button", { type: "button", class: "nav-item", "aria-current": v === view ? "page" : null, onclick: () => go(v) }, h("span", { text: label(v) }), navCount(v));
+  const here = v === view || (v === "customers" && view === "client");
+  return h("button", { type: "button", class: "nav-item", "aria-current": here ? "page" : null, onclick: () => go(v) }, h("span", { text: label(v) }), navCount(v));
 }
 function saveText() {
   return saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved – see the message on the page" : "All changes saved";
@@ -208,6 +210,7 @@ function cellEl(c: Coll, r: Row, k: string, kind: string | undefined, lab: strin
   else if (kind === "date") td.append(fmtDate(v));
   else if (kind === "due") td.append(...(dueBits(c, r, k) as (Node | string)[]));
   else if (kind === "stars") { if (!blank(v)) td.append(`${v} of 5`); }
+  else if (kind === "progress") { const p = clientProgress(store, r); if (p.total) td.append(progressEl(p, true)); else td.classList.add("blank"); return td; }
   else if (!blank(v)) td.append(String(v));
   if (blank(v) && kind !== "signed") td.classList.add("blank");
   return td;
@@ -227,11 +230,12 @@ function rowEl(c: Coll, r: Row) {
   }
   return h("tr", { class: [sel ? "sel" : "", c === "inbox" && r.done ? "done" : ""].join(" ").trim() || null,
     onclick: (e: Event) => { if (!(e.target as HTMLElement).closest("input,button")) openRecord(c, r.id); } },
-    h("td", { class: "main-cell" }, box,
+    // the flex box sits inside the cell: a flex <td> stops being a table cell and its border no longer lines up
+    h("td", { class: "main-cell" }, h("div", { class: "main-flex" }, box,
       h("div", { class: "main-text" },
         h("button", { type: "button", id: "row-" + r.id, class: "rowbtn", "aria-current": sel ? "true" : null, onclick: () => openRecord(c, r.id) }, String(r[s.main] || "(no name)")),
         sub ? h("span", { class: "sub" + (c === "reviews" ? " clamp" : c === "sites" ? " url" : ""), text: sub }) : null,
-        miss.length ? h("span", { class: "hint", text: "Missing: " + miss.join(", ") }) : null)),
+        miss.length ? h("span", { class: "hint", text: "Missing: " + miss.join(", ") }) : null))),
     s.cols.map((col) => cellEl(c, r, col.k, col.kind, col.label)));
 }
 
@@ -252,7 +256,7 @@ function searchBox(c: Coll) {
 }
 function renderContent() {
   const el = document.getElementById("content");
-  if (el && view !== "overview" && view !== "settings") el.replaceChildren(listEl(view));
+  if (el && view !== "overview" && view !== "settings" && view !== "client") el.replaceChildren(listEl(view));
 }
 
 function viewList(c: Coll): Kid[] {
@@ -340,6 +344,101 @@ function viewMoney(): Kid[] {
       h("p", { class: "note", text: "Skatteetaten says a business must register for VAT (MVA) once sales pass 50 000 kr within 12 months, that equipment costing more than 30 000 kr and lasting over three years is written off over several years, and that an expense of 10 000 kr or more must be paid electronically to be deductible." }),
       h("p", { class: "note" }, "This page is a record, not tax advice. Keep every receipt, and check your own case at ",
         h("button", { class: "linkbtn", type: "button", onclick: () => api!.openLink("https://www.skatteetaten.no/bedrift-og-organisasjon/starte-og-drive/") }, "skatteetaten.no"), "."))
+  ];
+}
+
+// ---------- client page ("folder"): what is not done, what is done, money, folder on disk, log ----------
+function progressEl(p: { done: number; total: number }, small = false) {
+  const meter = h("div", { class: "meter", role: "meter", "aria-valuemin": "0", "aria-valuemax": String(p.total), "aria-valuenow": String(p.done), "aria-label": "Done" }, h("i"));
+  (meter.firstChild as HTMLElement).style.width = (p.total ? (p.done / p.total) * 100 : 0).toFixed(1) + "%";
+  return h("div", { class: "progress" + (small ? " small" : "") }, h("span", { text: `${p.done} of ${p.total} done` }), meter);
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function newForClient(c: "inbox" | "orders") {
+  const cu = store.customers.find((r) => r.id === clientId);
+  if (!cu || !requestClose()) return;
+  openNew(c, c === "inbox" ? { about: cu.name, urgency: "Soon" } : { customer: cu.name, status: "Suggested", date: today() });
+}
+
+function folderItem(c: Coll, row: Row): HTMLElement {
+  const st = S[c].cols.find((col) => col.kind === "pill"), due = S[c].cols.find((col) => col.kind === "due");
+  let box: HTMLInputElement | null = null;
+  if (c === "inbox") {
+    const b = h("input", { type: "checkbox", class: "check", id: "fdone-" + row.id, "aria-label": "Handled: " + String(row.title ?? "") });
+    b.checked = !!row.done;
+    b.addEventListener("change", () => {
+      row.done = b.checked; commit();
+      toast(b.checked ? "Marked as handled." : "Moved back to open.", "Undo", () => { row.done = !b.checked; commit(); });
+    });
+    box = b;
+  }
+  return h("li", null, box,
+    h("div", { class: "item-text" },
+      h("button", { class: "linkbtn strong", type: "button", onclick: () => openHere(c, row.id) }, String(row[S[c].main] || "(no name)")),
+      h("span", { class: "sub" }, cap(S[c].one),
+        c === "orders" && !blank(row.price) ? " · " + kr(row.price) : null,
+        c === "money" ? [" · ", fmtDate(row.date), " · ", (row.type === "Expense" ? "− " : "+ ") + kr(row.amount)] : null,
+        due && !blank(row[due.k]) ? [" · ", ...dueBits(c, row, due.k)] : null)),
+    st && !blank(row[st.k]) ? pill(String(row[st.k])) : null);
+}
+
+function viewClient(): Kid[] {
+  const cu = store.customers.find((r) => r.id === clientId);
+  if (!cu) return [header("Customer not found", "It may have been deleted."), h("button", { class: "btn", type: "button", onclick: () => go("customers") }, "Back to Customers")];
+  const f = clientFolder(store, cu, today()), p = clientProgress(store, cu);
+  const list = (rows: { c: Coll; row: Row }[], empty: string) => rows.length ? h("ul", { class: "items" }, rows.map((x) => folderItem(x.c, x.row))) : h("p", { class: "muted", text: empty });
+  const contact = [cu.contact, cu.email, cu.phone].filter((v) => !blank(v)).map(String).join(" · ");
+  const folder = String(cu.folder ?? "");
+
+  const logInput = h("input", { id: "log-input", class: "input", type: "text", placeholder: "What happened, e.g. reviewed the site with them", "aria-label": "New log line", autocomplete: "off" });
+  const addLog = () => {
+    if (!logInput.value.trim()) { logInput.focus(); return; }
+    cu.log = addLogLine(cu.log, logInput.value, today());
+    commit();
+    document.getElementById("log-input")?.focus();
+  };
+  logInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addLog(); } });
+
+  const details = (["next", "status", "source", "orgnr", "notes"] as const).map((k) => S.customers.fields.find((x) => x.k === k)!)
+    .filter((fl) => !blank(cu[fl.k])).map((fl) => h("div", { class: "fv" }, h("dt", { text: fl.label }), h("dd", null, valueEl(fl, cu[fl.k]))));
+
+  return [
+    h("button", { class: "linkbtn back", type: "button", id: "back-btn", onclick: () => go("customers") }, "← All customers"),
+    h("header", { class: "head" },
+      h("div", { class: "head-text" },
+        h("h1", { id: "page-title", tabindex: "-1", text: String(cu.name || "(no name)") }),
+        h("p", { class: "intro" }, blank(cu.status) ? null : pill(String(cu.status)), contact ? " " + contact : null)),
+      h("div", { class: "row-btns" },
+        h("button", { class: "btn primary", type: "button", id: "client-todo", onclick: () => newForClient("inbox") }, "+ To-do"),
+        h("button", { class: "btn primary", type: "button", id: "client-order", onclick: () => newForClient("orders") }, "+ Order"))),
+    p.total ? progressEl(p) : h("p", { class: "muted", text: "Nothing to track yet. Add a to-do or an order for this customer." }),
+    h("div", { class: "two" },
+      h("div", { class: "stack" },
+        card(`Not done (${f.open.length})`, list(f.open, "Nothing open for this customer.")),
+        f.gaps.length ? card("Missing information", h("ul", { class: "items" }, f.gaps.map((g) => h("li", null,
+          h("div", { class: "item-text" },
+            h("button", { class: "linkbtn strong", type: "button", onclick: () => { if (requestClose()) { startEdit(g.c, g.row); renderMain(); } } },
+              g.c === "customers" ? "This customer" : `${cap(S[g.c].one)}: ${String(g.row[S[g.c].main] || "(no name)")}`),
+            h("span", { class: "sub", text: "Missing: " + g.fields.join(", ") })))))) : null,
+        card(`Done (${f.done.length})`, list(f.done, "Nothing finished yet."))),
+      h("div", { class: "stack" },
+        card("Money", h("p", { text: `In ${kr(f.income)} · Out ${kr(f.expense)}` }), f.other.some((x) => x.c === "money") ? list(f.other.filter((x) => x.c === "money"), "") : null,
+          f.other.some((x) => x.c === "reviews") ? [h("h3", { class: "small-title", text: "Reviews" }), list(f.other.filter((x) => x.c === "reviews"), "")] : null),
+        card("Folder on this PC",
+          folder ? h("p", null, h("code", { text: folder })) : h("p", { class: "muted", text: "No folder linked. Link the folder where you keep drafts, photos and contracts for this customer." }),
+          h("div", { class: "row-btns" },
+            folder ? h("button", { class: "btn primary", type: "button", id: "open-folder", onclick: async () => { if (!(await api!.openClientFolder(folder))) toast("The folder could not be opened. It may have been moved or deleted."); } }, "Open folder") : null,
+            h("button", { class: "btn", type: "button", id: "choose-folder", onclick: async () => { const d = await api!.chooseClientFolder(); if (d) { cu.folder = d; commit(); } } }, folder ? "Change folder" : "Link a folder"))),
+        card("Log",
+          h("div", { class: "log-add" }, logInput, h("button", { class: "btn", type: "button", id: "log-add", onclick: addLog }, "Add")),
+          blank(cu.log) ? h("p", { class: "muted", text: "No entries yet. Each line gets today's date." }) : h("p", { class: "pre log", text: String(cu.log) })),
+        card("Details", details.length ? h("dl", { class: "fields" }, details) : h("p", { class: "muted", text: "No details yet." }),
+          h("div", { class: "row-btns" },
+            h("button", { class: "btn", type: "button", id: "client-edit", onclick: () => { if (requestClose()) { startEdit("customers", cu); renderMain(); } } }, "Edit details"),
+            h("span", { class: "spacer" }),
+            deleteBtn("customers", cu, "client-delete")))))
   ];
 }
 
@@ -480,9 +579,9 @@ function closeBtn() {
   return h("button", { class: "btn quiet", type: "button", "aria-label": "Close panel", onclick: () => { if (requestClose()) closePanel(); } }, "Close");
 }
 
-function deleteBtn(c: Coll, row: Row) {
+function deleteBtn(c: Coll, row: Row, id = "panel-delete") {
   let armed = false, timer = 0;
-  const b = h("button", { class: "btn danger", type: "button", id: "panel-delete" }, "Delete");
+  const b = h("button", { class: "btn danger", type: "button", id }, "Delete");
   b.addEventListener("click", () => {
     if (!armed) {
       armed = true; b.classList.add("armed"); b.textContent = "Click again to delete";
@@ -496,6 +595,7 @@ function deleteBtn(c: Coll, row: Row) {
     const entry = { c, row: gone, index };
     trash.unshift(entry);
     panel = null;
+    if (c === "customers" && view === "client" && clientId === row.id) view = "customers";
     commit();
     toast(`Deleted “${String(gone[S[c].main] || S[c].one)}”.`, "Undo", () => restore(entry));
     document.getElementById("page-title")?.focus();
@@ -575,7 +675,7 @@ function panelForm(c: Coll, row: Row | null): HTMLElement {
     s.fields.map((f) => fieldEl(f, d)),
     h("div", { class: "panel-actions" },
       h("button", { class: "btn primary", type: "submit", id: "panel-save" }, "Save"),
-      h("button", { class: "btn", type: "button", onclick: () => { if (row) { panel = { c, id: row.id, mode: "view", dirty: false, escArmed: false }; renderPanel(); renderMain(); } else closePanel(); } }, "Cancel")));
+      h("button", { class: "btn", type: "button", onclick: () => { if (row && c !== "customers") { panel = { c, id: row.id, mode: "view", dirty: false, escArmed: false }; renderPanel(); renderMain(); } else closePanel(); } }, "Cancel")));
   form.addEventListener("submit", (e) => { e.preventDefault(); submit(c, row); });
   return form;
 }
@@ -603,6 +703,12 @@ function submit(c: Coll, row: Row | null) {
   const becamePaid = c === "orders" && body.status === "Paid" && row?.status !== "Paid" && num(body.price) > 0;
   if (row) store[c][store[c].findIndex((r) => r.id === row.id)] = body;
   else store[c].push(body);
+  if (c === "customers") { // a customer's details live on its own page, not in the panel
+    panel = null; view = "client"; clientId = body.id;
+    commit(); toast(row ? "Saved." : "Added customer.");
+    document.getElementById("page-title")?.focus();
+    return;
+  }
   panel = { c, id: body.id, mode: "view", dirty: false, escArmed: false, paidPrompt: becamePaid };
   commit();
   toast(row ? "Saved." : `Added ${S[c].one}.`);
@@ -631,7 +737,21 @@ function defaults(c: Coll, preset: Record<string, unknown> = {}): Row {
   return d;
 }
 
+function openClient(id: string) {
+  if (!requestClose()) return;
+  view = "client"; clientId = id; query = ""; panel = null; navOpen = false;
+  render();
+  document.getElementById("page-title")?.focus();
+}
+/** Shows a record in the side panel without leaving the client page. */
+function openHere(c: Coll, id: string) {
+  if (!requestClose()) return;
+  panel = { c, id, mode: "view", dirty: false, escArmed: false };
+  render();
+  document.getElementById("panel-title")?.focus();
+}
 function openRecord(c: Coll, id: string) {
+  if (c === "customers") return openClient(id);
   if (!requestClose()) return;
   if (view !== c) { view = c; query = ""; }
   if (c === "money") { const r = store.money.find((m) => m.id === id); if (r && ISO.test(String(r.date))) year = String(r.date).slice(0, 4); }
@@ -843,8 +963,11 @@ function restoreFocus(f: { id: string; start: number | null } | null) {
   el.focus();
   if (f.start != null && typeof el.setSelectionRange === "function" && /^(text|search)$/.test(el.type)) el.setSelectionRange(f.start, f.start);
 }
+let updateReady = false;
 function banners(): Kid {
   return [
+    updateReady ? h("div", { class: "banner", role: "status" }, h("p", { text: "A new version of Business Desk is ready. Restart to use it. Your data stays as it is." }),
+      h("button", { class: "btn primary", type: "button", id: "restart-btn", onclick: () => { if (requestClose()) serial(() => api!.restart()); } }, "Restart")) : null,
     saveState === "error" ? h("div", { class: "banner crit", role: "alert" },
       h("p", { text: `Your last change could not be saved: ${saveError}. It is still shown here, but it is not on disk yet.` }),
       h("button", { class: "btn", type: "button", onclick: () => void persist() }, "Try saving again")) : null,
@@ -854,7 +977,7 @@ function banners(): Kid {
 }
 function renderMain() {
   const f = keepFocus();
-  const body = view === "overview" ? viewOverview() : view === "settings" ? viewSettings() : view === "money" ? viewMoney() : viewList(view);
+  const body = view === "overview" ? viewOverview() : view === "settings" ? viewSettings() : view === "client" ? viewClient() : view === "money" ? viewMoney() : viewList(view);
   mainEl.replaceChildren(h("div", { class: "page" }, banners(), body));
   restoreFocus(f);
 }
@@ -880,6 +1003,7 @@ window.addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement;
   const typing = t.closest("textarea, select, [contenteditable]") || (t instanceof HTMLInputElement && !/^(checkbox|radio|button|submit)$/.test(t.type));
   if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) {
+    if (view === "client") { e.preventDefault(); newForClient("inbox"); return; }
     const c: Coll | null = view === "overview" ? "inbox" : view === "settings" ? null : view;
     if (c) { e.preventDefault(); tryOpenNew(c); }
   }
@@ -898,5 +1022,6 @@ async function boot() {
   applyTheme();
   render();
   setInterval(checkOutside, 1000);
+  api.onUpdateReady(() => { updateReady = true; renderMain(); });
 }
 void boot();

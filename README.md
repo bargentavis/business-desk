@@ -12,6 +12,8 @@ Electron + Vite + TypeScript, no UI framework, no network access. Tested with Vi
 - **Overview**: income, expenses and result for the year, progress toward the Norwegian 50 000 kr VAT limit, what needs attention next, and which details are missing.
 - **Nine sections** (Inbox, Customers, Orders, Mails, Reviews, Money, Equipment, Sites, Domains). Each has a list, a detail panel, and add/edit/delete with Undo.
 - **Invoice PDF import**: paste, drop or copy a PDF from Explorer. It reads the date, amount, VAT, seller/buyer and invoice number, guesses a category, keeps the PDF as a receipt and spots duplicates.
+- **Customer pages**: click a customer to see what isn't done yet (open to-dos, unpaid orders, sites not live, mails waiting for a follow-up, domains not set up), missing details, what's done, money in and out, a linked folder on this PC and a dated log. The Customers list shows "X of Y done".
+- **Updates without reinstalling**: run it straight from the project folder; after `npm run build:app` the open app offers a Restart.
 - **Claude connection**: a small local MCP server lets the Claude desktop app read the tracker and add to-dos. The open app merges those to-dos in without losing either side's changes.
 - **Safe data**: atomic writes, daily backups (newest 14 kept), recovery from a broken data file, JSON export and import, CSV export for accounting.
 - Keyboard first (`N` new, `Esc` close, `Ctrl+K` search everything), light and dark theme, and no sideways scrolling down to 420 px wide.
@@ -36,6 +38,8 @@ npm run dev
 | `npm test` | Unit tests: money totals, 12-month sales, urgency sort, CSV, import, data file, invoice reading, Claude tools |
 | `npm run e2e` | Drive the real app through every section with a throwaway data folder (screenshots in `e2e/shots/`) |
 | `npm run typecheck` | TypeScript check |
+
+To use it day to day without an installer, point a shortcut at `node_modules\electron\dist\electron.exe "<this folder>"`. After a change, run `npm run build:app` and the open app shows **Restart**; your data is not touched.
 
 ## Where the data is
 

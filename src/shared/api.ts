@@ -25,4 +25,9 @@ export interface Api {
   forgetInvoice(token: string): Promise<void>;
   keepReceipt(token: string, date: string, who: string): Promise<Result<{ path: string; warning?: string }>>;
   openReceipt(file: string): Promise<boolean>;
+  chooseClientFolder(): Promise<string | null>;
+  openClientFolder(dir: string): Promise<boolean>;
+  /** Called when a newer build of the app is ready in the project folder (running from source). */
+  onUpdateReady(fn: () => void): void;
+  restart(): Promise<void>;
 }

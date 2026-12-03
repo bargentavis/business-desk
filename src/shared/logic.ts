@@ -139,6 +139,60 @@ export function linked(data: Data, name: string): { c: Coll; row: Row }[] {
   return out;
 }
 
+/** Whether a linked record still needs work; null for records that are never "done" (money, reviews). */
+export function isOpen(c: Coll, r: Row): boolean | null {
+  if (c === "inbox") return !r.done;
+  if (c === "orders") return !["Paid", "Cancelled"].includes(String(r.status));
+  if (c === "sites") return !["Live for customer", "Taken down"].includes(String(r.status));
+  if (c === "mails") return r.status === "Draft" || (!["Replied", "Declined"].includes(String(r.status)) && ISO.test(String(r.follow ?? "")));
+  if (c === "domains") return ["Not set up", "Expiring"].includes(String(r.status));
+  return null;
+}
+
+export interface ClientFolder {
+  open: { c: Coll; row: Row }[];
+  done: { c: Coll; row: Row }[];
+  other: { c: Coll; row: Row }[];            // money and reviews
+  gaps: { c: Coll; row: Row; fields: string[] }[];
+  income: number; expense: number;
+}
+
+/** Everything about one customer: what is not done (most urgent first), what is done, money in and out, missing info. */
+export function clientFolder(data: Data, customer: Row, today: string): ClientFolder {
+  const items = linked(data, String(customer.name ?? ""));
+  const f: ClientFolder = { open: [], done: [], other: [], gaps: [], income: 0, expense: 0 };
+  const own = missing("customers", customer);
+  if (own.length) f.gaps.push({ c: "customers", row: customer, fields: own });
+  for (const it of items) {
+    const o = isOpen(it.c, it.row);
+    (o === null ? f.other : o ? f.open : f.done).push(it);
+    const m = missing(it.c, it.row);
+    if (m.length) f.gaps.push({ ...it, fields: m });
+    if (it.c === "money") { if (it.row.type === "Expense") f.expense += num(it.row.amount); else f.income += num(it.row.amount); }
+  }
+  const rank = ({ c, row }: { c: Coll; row: Row }) =>
+    overdue(c, row, today) ? 0 : c === "inbox" ? 1 + Math.max(0, URGENCY.indexOf(String(row.urgency || "Info"))) : 6;
+  f.open.sort((a, b) => rank(a) - rank(b));
+  return f;
+}
+
+/** "3 of 5 done" for a customer; total 0 when nothing trackable is linked yet. */
+export function clientProgress(data: Data, customer: Row): { done: number; total: number } {
+  let done = 0, total = 0;
+  for (const it of linked(data, String(customer.name ?? ""))) {
+    const o = isOpen(it.c, it.row);
+    if (o === null) continue;
+    total++; if (!o) done++;
+  }
+  return { done, total };
+}
+
+/** Adds a dated line to the top of a customer's log: "2 Dec 2026 – text". */
+export function addLogLine(log: unknown, text: string, today: string): string {
+  const old = String(log ?? "").trim();
+  return `${fmtDate(today)} – ${text.trim()}` + (old ? "\n" + old : "");
+}
+
 export function matches(row: Row, q: string): boolean {
   const t = q.trim().toLowerCase();
   if (!t) return true;

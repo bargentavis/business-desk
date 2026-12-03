@@ -16,7 +16,7 @@ let app: ElectronApplication;
 let page: Page;
 
 async function launch() {
-  app = await _electron.launch({ args: [ROOT], cwd: ROOT, env: { ...process.env, BD_DATA_DIR: dataDir } });
+  app = await _electron.launch({ args: [ROOT], cwd: ROOT, env: { ...process.env, BD_DATA_DIR: dataDir, BD_WATCH: "1" } });
   page = await app.firstWindow();
   page.on("request", (r) => { if (!/^(file|data|devtools):/.test(r.url())) outside.push(r.url()); });
   await page.setViewportSize({ width: 1320, height: 860 });
@@ -95,13 +95,29 @@ describe("Business Desk walkthrough", () => {
     expect(disk().inbox.filter((m: { done: boolean }) => m.done)).toHaveLength(0);
   });
 
-  it("Customers: add, edit, delete; linked records show in the panel", async () => {
-    await crud("Customers", { name: "E2E Company AS", email: "post@e2e.test" }, "E2E Company AS", "E2E Company Edited AS");
-    await row("Fjellro Gard").click();
-    await page.locator(".linked h4", { hasText: "Orders (3)" }).waitFor();
-    await shot("customers-panel");
-    await page.keyboard.press("Escape");
-    await page.locator(".panel").waitFor({ state: "hidden" });
+  it("Customers: add, edit, delete through the customer's own page", async () => {
+    await go("Customers");
+    await page.locator("#add-btn").click();
+    await page.locator("#f-name").fill("E2E Company AS");
+    await page.locator("#f-email").fill("post@e2e.test");
+    await page.locator("#panel-save").click();
+    await page.locator("#page-title", { hasText: "E2E Company AS" }).waitFor();
+    await saved();
+    await page.locator("#client-edit").click();
+    await page.locator("#f-name").fill("E2E Company Edited AS");
+    await page.locator("#panel-save").click();
+    await page.locator("#page-title", { hasText: "E2E Company Edited AS" }).waitFor();
+    await page.locator("#client-delete").click();
+    await page.locator("#client-delete", { hasText: "Click again" }).waitFor();
+    await page.locator("#client-delete").click();
+    await page.locator("#page-title", { hasText: "Customers" }).waitFor();
+    expect(await row("E2E Company Edited AS").count()).toBe(0);
+    await page.locator(".toast button", { hasText: "Undo" }).click();
+    await row("E2E Company Edited AS").click();
+    await page.locator("#client-delete").click(); await page.locator("#client-delete").click();
+    await page.locator("#page-title", { hasText: "Customers" }).waitFor();
+    await saved();
+    expect(disk().customers.some((c: { name: string }) => c.name.startsWith("E2E"))).toBe(false);
   });
 
   it("Orders: add, edit, delete; marking paid offers a Money entry", async () => {
@@ -119,6 +135,54 @@ describe("Business Desk walkthrough", () => {
     await row("Website, introductory price").waitFor();
     await saved();
     expect(await page.locator(".stat dd").first().textContent()).toBe("4 900 kr");
+  });
+
+  it("Customer page: not done and done, add from the page, log, linked folder, progress", async () => {
+    await go("Customers");
+    await row("Fjellro Gard").click();
+    await page.locator("#page-title", { hasText: "Fjellro Gard" }).waitFor();
+    const notDone = page.locator(".card", { has: page.locator("h2", { hasText: /^Not done/ }) });
+    const done = page.locator(".card", { has: page.locator("h2", { hasText: /^Done/ }) });
+    await notDone.locator("button", { hasText: "Get the Airbnb listing link" }).waitFor();
+    await notDone.locator("button", { hasText: "Photo and drone day" }).waitFor();
+    await done.locator("button", { hasText: "Website, introductory price" }).waitFor(); // paid in the Orders step
+    await page.locator(".card", { hasText: "Missing information" }).locator(".sub", { hasText: "renewal date" }).waitFor();
+    await page.locator(".progress", { hasText: /\d+ of \d+ done/ }).first().waitFor();
+    await shot("client-page");
+
+    // ticking a to-do here moves it to Done
+    await page.locator("#fdone-fjellro-confirm").check();
+    await done.locator("button", { hasText: "Confirm the open facts" }).waitFor();
+    await saved();
+
+    // + To-do fills in the customer; the new to-do shows under Not done
+    await page.locator("#client-todo").click();
+    expect(await page.locator("#f-about").inputValue()).toBe("Fjellro Gard");
+    await page.locator("#f-title").fill("Send the photo-day date");
+    await page.locator("#panel-save").click();
+    await notDone.locator("button", { hasText: "Send the photo-day date" }).waitFor();
+    await page.keyboard.press("Escape");
+
+    // log lines get today's date
+    await page.locator("#log-input").fill("Reviewed the site with them");
+    await page.keyboard.press("Enter");
+    await page.locator(".log", { hasText: "Reviewed the site with them" }).waitFor();
+    await saved();
+    expect(disk().customers.find((c: { id: string }) => c.id === "fjellro").log).toMatch(/^\d{1,2} \w{3} \d{4} – Reviewed the site with them$/);
+
+    // a folder on this PC can be linked and opened
+    await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, dataDir);
+    await page.locator("#choose-folder").click();
+    await page.locator(".card code", { hasText: dataDir }).waitFor();
+    await app.evaluate(({ shell }) => { (globalThis as { opened?: string }).opened = ""; shell.openPath = async (p: string) => { (globalThis as { opened?: string }).opened = p; return ""; }; });
+    await page.locator("#open-folder").click();
+    await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string }).opened)).toBe(dataDir);
+    await shot("client-page-filled");
+
+    await page.locator("#back-btn").click();
+    await page.locator("#page-title", { hasText: "Customers" }).waitFor();
+    await page.locator("#content tr", { hasText: "Fjellro Gard" }).locator(".progress", { hasText: /of \d+ done/ }).waitFor();
+    await shot("customers-progress");
   });
 
   it("Money: add, edit, delete; totals and CSV export", async () => {
@@ -159,10 +223,12 @@ describe("Business Desk walkthrough", () => {
     await page.locator("#add-btn").click();
     await page.locator("#f-name").fill('<img src=x onerror="document.title=\'pwned\'">');
     await page.locator("#panel-save").click();
-    await row('<img src=x onerror="document.title=\'pwned\'">').waitFor();
-    expect(await page.locator(".main img, .panel img").count()).toBe(0);
+    await page.locator("#page-title", { hasText: '<img src=x onerror="document.title=\'pwned\'">' }).waitFor();
+    await page.locator("#log-input").fill("<b>bold?</b>"); await page.keyboard.press("Enter");
+    await page.locator(".log", { hasText: "<b>bold?</b>" }).waitFor();
+    expect(await page.locator(".main img, .panel img, .main b").count()).toBe(0);
     expect(await page.title()).toBe("Business Desk");
-    await page.locator("#panel-delete").click(); await page.locator("#panel-delete").click();
+    await page.locator("#client-delete").click(); await page.locator("#client-delete").click();
     await saved();
   });
 
@@ -345,6 +411,13 @@ describe("Business Desk walkthrough", () => {
     await page.locator(".toast button", { hasText: "Undo" }).click();
     await saved();
     expect(disk().money.length).toBe(moneyBefore + 2);
+  });
+
+  it("offers a restart when a new build lands in the project folder", async () => {
+    const index = path.join(ROOT, "dist", "index.html");
+    fs.writeFileSync(index, fs.readFileSync(index)); // what `npm run build:app` does, without changing anything
+    await page.locator("#restart-btn").waitFor({ timeout: 10000 });
+    await shot("update-ready");
   });
 
   it("keeps data after a restart and writes today's backup", async () => {

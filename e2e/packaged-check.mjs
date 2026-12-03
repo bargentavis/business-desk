@@ -20,7 +20,7 @@ try {
   }, b64);
   await page.locator("#inv-amount").waitFor({ timeout: 15000 });
   const amount = await page.locator("#inv-amount").inputValue();
-  const error = await page.locator(".inv .form-error").count();
+  const error = await page.locator(".inv .form-error:not([hidden])").count(); // the empty, hidden error line is always there
   console.log(amount === "2990" && !error ? "OK: packaged app read the PDF (2990 kr)" : `FAILED: amount=${amount} errors=${error}`);
   process.exitCode = amount === "2990" && !error ? 0 : 1;
 } finally {

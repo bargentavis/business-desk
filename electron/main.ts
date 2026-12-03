@@ -111,9 +111,36 @@ function handlers() {
     if (!/\.pdf$/i.test(file) || !path.isAbsolute(file) || !fs.existsSync(file)) return false;
     return (await shell.openPath(file)) === "";
   });
+  ipcMain.handle("client-folder:choose", async () => {
+    const r = await dialog.showOpenDialog(win!, { title: "Choose the folder for this customer", properties: ["openDirectory", "createDirectory"] });
+    return r.canceled ? null : r.filePaths[0] ?? null;
+  });
+  ipcMain.handle("client-folder:open", async (_e, dir: unknown) => {
+    const d = String(dir ?? "");
+    try { if (!path.isAbsolute(d) || !fs.statSync(d).isDirectory()) return false; } catch { return false; }
+    return (await shell.openPath(d)) === "";
+  });
+  ipcMain.handle("app:restart", () => { app.relaunch(); app.exit(0); });
   ipcMain.handle("theme:set", (_e, theme: Settings["theme"]) => {
     nativeTheme.themeSource = theme === "light" || theme === "dark" ? theme : "system";
   });
+}
+
+/**
+ * Running straight from the project folder (the Start menu shortcut), a rebuild (`npm run build:app`) replaces dist/ and
+ * dist-electron/. Once the build has been quiet for 2 seconds and dist/index.html is back, the window offers a restart.
+ */
+function watchForNewBuild() {
+  if (app.isPackaged || DEV_URL || (process.env.BD_DATA_DIR && !process.env.BD_WATCH)) return; // installed copies and tests don't update this way
+  const root = app.getAppPath(), page = path.join(root, "dist", "index.html");
+  let timer: NodeJS.Timeout | undefined;
+  const changed = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (fs.existsSync(page)) win?.webContents.send("update:ready"); }, 2000);
+  };
+  for (const d of ["dist", "dist-electron"]) {
+    try { fs.watch(path.join(root, d), { recursive: true }, changed); } catch { /* folder missing: nothing to watch */ }
+  }
 }
 
 // Two windows writing the same file would lose changes, so only one copy of the app may run.
@@ -130,6 +157,7 @@ else {
     });
     handlers();
     createWindow();
+    watchForNewBuild();
   });
   app.on("window-all-closed", () => app.quit());
 }

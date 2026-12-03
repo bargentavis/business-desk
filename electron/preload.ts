@@ -18,7 +18,11 @@ const api: Api = {
   chooseInvoices: () => ipcRenderer.invoke("invoice:choose"),
   forgetInvoice: (token) => ipcRenderer.invoke("invoice:forget", token),
   keepReceipt: (token, date, who) => ipcRenderer.invoke("receipt:keep", token, date, who),
-  openReceipt: (file) => ipcRenderer.invoke("receipt:open", file)
+  openReceipt: (file) => ipcRenderer.invoke("receipt:open", file),
+  chooseClientFolder: () => ipcRenderer.invoke("client-folder:choose"),
+  openClientFolder: (dir) => ipcRenderer.invoke("client-folder:open", dir),
+  onUpdateReady: (fn) => { ipcRenderer.on("update:ready", () => fn()); },
+  restart: () => ipcRenderer.invoke("app:restart")
 };
 
 contextBridge.exposeInMainWorld("api", api);
